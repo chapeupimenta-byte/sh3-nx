@@ -1,5 +1,5 @@
 name: Teste SH3 Android 32-bit
-on: [workflow_dispatch]
+on: [push, workflow_dispatch]
 jobs:
   build-test:
     runs-on: ubuntu-latest
