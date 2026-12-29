@@ -1,0 +1,44 @@
+name: Teste SH3 Android 32-bit
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do sh3-nx e submódulos
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Baixar sh3.exe do repositório privado
+        uses: actions/checkout@v4
+        with:
+          repository: chapeupimenta-byte/SH3-content
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: private-assets
+
+      - name: Preparar sh3.exe e ambiente Python
+        run: |
+          mkdir -p game
+          cp private-assets/sh3.exe game/sh3.exe
+          ls -lh game/sh3.exe
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          if [ -f third_party/xboxrecomp/requirements.txt ]; then
+            .venv/bin/pip install -r third_party/xboxrecomp/requirements.txt
+          fi
+
+      - name: Gerar código C (regen.sh)
+        run: |
+          chmod +x tools/regen.sh
+          ./tools/regen.sh
+
+      - name: Testar compilação cruzada ARM32 (Android NDK)
+        run: |
+          NDK_CC=$(find $ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin -name "armv7a-linux-androideabi21-clang" | head -n 1)
+          echo "Usando compilador: $NDK_CC"
+          mkdir -p build-arm32
+          $NDK_CC -c src/recomp/gen/*.c -Isrc/recomp/gen -fwrapv -fno-strict-aliasing -w
+          echo "Arquivos gerados compilados com sucesso para ARM32!"
