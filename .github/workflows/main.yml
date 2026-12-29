@@ -1,26 +1,42 @@
 name: Teste SH3 Android 32-bit
 on: [push, workflow_dispatch]
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repositório principal
+        uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: actions/checkout@v4
+
+      - name: Checkout assets privados
+        uses: actions/checkout@v4
         with:
           repository: chapeupimenta-byte/SH3-content
           token: ${{ secrets.ASSETS_TOKEN }}
           path: private-assets
-      - name: Gerar codigo C
+          clean: false # Impede que o repositório principal seja apagado
+
+      - name: Gerar código C
         run: |
           mkdir -p game
           cp private-assets/sh3.exe game/sh3.exe
           python3 -m venv .venv
-          .venv/bin/pip install -r third_party/xboxrecomp/requirements.txt || true
+          source .venv/bin/activate
+          pip install -r third_party/xboxrecomp/requirements.txt || true
           chmod +x tools/regen.sh
           ./tools/regen.sh
-      - name: Testar ARM32
+
+      - name: Testar compilação ARM32
         run: |
-          NDK_CC=$(find $ANDROID_NDK_LATEST_HOME -name "armv7a-linux-androideabi21-clang" | head -n 1)
-          $NDK_CC -c src/recomp/gen/*.c -Isrc/recomp/gen -fwrapv -fno-strict-aliasing -w
+          NDK_CC=$(find "$ANDROID_NDK_LATEST_HOME" -name "armv7a-linux-androideabi21-clang" | head -n 1)
+          if [ -z "$NDK_CC" ]; then
+            echo "Erro: Compilador ARMv7 do NDK não encontrado!"
+            exit 1
+          fi
+          mkdir -p build_arm32
+          # Compila em paralelo usando todos os núcleos da máquina
+          find src/recomp/gen -name "*.c" | xargs -P $(nproc) -I {} bash -c '
+            "$1" -c "$2" -o "build_arm32/$(basename "$2" .c).o" -Isrc/recomp/gen -Isrc/recomp -fwrapv -fno-strict-aliasing -w
+          ' _ "$NDK_CC" {}
