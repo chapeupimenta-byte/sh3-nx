@@ -10,18 +10,15 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Checkout assets privados
-        uses: actions/checkout@v4
-        with:
-          repository: chapeupimenta-byte/SH3-content
-          token: ${{ secrets.ASSETS_TOKEN }}
-          path: private-assets
-          clean: false # Impede que o repositório principal seja apagado
+      - name: Baixar sh3.exe do Pixeldrain
+        run: |
+          mkdir -p game
+          curl -fL "${{ secrets.SH3_EXE_URL }}" -o game/sh3.exe
+          # Verifica se o arquivo baixado realmente é um executável e não uma página de erro
+          file game/sh3.exe
 
       - name: Gerar código C
         run: |
-          mkdir -p game
-          cp private-assets/sh3.exe game/sh3.exe
           python3 -m venv .venv
           source .venv/bin/activate
           pip install -r third_party/xboxrecomp/requirements.txt || true
@@ -36,7 +33,6 @@ jobs:
             exit 1
           fi
           mkdir -p build_arm32
-          # Compila em paralelo usando todos os núcleos da máquina
           find src/recomp/gen -name "*.c" | xargs -P $(nproc) -I {} bash -c '
             "$1" -c "$2" -o "build_arm32/$(basename "$2" .c).o" -Isrc/recomp/gen -Isrc/recomp -fwrapv -fno-strict-aliasing -w
           ' _ "$NDK_CC" {}
